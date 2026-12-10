@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shinji's Lorebook Converter</title>
+<style>
+:root{color-scheme:dark;--bg:#19171f;--panel:#24212c;--accent:#b38af4;--muted:#b9afc9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f0eaf7;font:16px/1.55 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:24px 18px 40px}header{text-align:center;padding:18px 0 24px;border-bottom:1px solid #41354f}h1{font-size:clamp(25px,5vw,36px);line-height:1.2;margin:10px 0;color:#e8dafa}h2{font-size:14px;letter-spacing:1.2px;text-transform:uppercase;color:#c5a4ff;margin:26px 0 12px}p{margin:8px 0}small,.muted{color:var(--muted)}.mode{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid #41354f;border-radius:13px;padding:15px;margin:9px 0;cursor:pointer}.mode:has(input:checked){background:#30253f;border-color:var(--accent)}input[type=radio]{accent-color:var(--accent);width:19px;height:19px;flex-shrink:0}.mode small{display:block}.drop{display:block;text-align:center;border:1px dashed #9272b9;border-radius:13px;padding:24px 12px;cursor:pointer}.drop:hover,.drop.over{background:#30253f}textarea,input[type=text]{width:100%;background:var(--panel);color:#f0eaf7;border:1px solid #59476d;border-radius:10px;padding:12px;font:14px/1.5 monospace}textarea{resize:vertical}button{font:inherit;font-weight:650;border:1px solid #695383;border-radius:10px;padding:12px 16px;background:#30253f;color:#f0eaf7;cursor:pointer}button.primary{background:#b38af4;color:#191321;width:100%;margin:12px 0}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #d7bcff;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:8px}.panel,details{background:var(--panel);border:1px solid #41354f;border-radius:12px;padding:14px;margin:12px 0}summary{cursor:pointer;font-weight:600}#status{white-space:pre-wrap;overflow-wrap:anywhere}#status.error{color:#ffb4ba}footer{text-align:center;color:var(--muted);border-top:1px solid #41354f;margin-top:28px;padding-top:20px;font-size:13px}ol{padding-left:23px}svg{color:var(--accent)}[hidden]{display:none!important}
+</style></head><body><main>
+<header><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-2-1-6-1-10 2zM12 6v15"/></svg><h1>Shinji's Lorebook Converter</h1><p class="muted">SillyTavern ↔ JanitorAI</p><small>V3.1 · Community beta</small></header>
+<h2>1. Conversion mode</h2>
+<label class="mode"><input type="radio" name="mode" value="json" checked><span><strong>SillyTavern → JAI Lorebook</strong><small>Native JSON · Visual Editor compatible · Recommended</small></span></label>
+<label class="mode"><input type="radio" name="mode" value="st"><span><strong>JAI Lorebook → SillyTavern</strong><small>World Info JSON</small></span></label>
+<label class="mode"><input type="radio" name="mode" value="js"><span><strong>SillyTavern → JAI Advanced</strong><small>JavaScript · No Visual Editor</small></span></label>
+<label class="mode"><input type="radio" name="mode" value="auto"><span><strong>Auto-detect → other platform</strong><small>Automatically choose the native JSON direction</small></span></label>
+<details><summary>What's the difference?</summary><p>JanitorAI's <b>Lorebook</b> script type supports Import JSON and Visual Editor. Choose this for editing entries without code. The <b>Advanced</b> type runs JavaScript and does not offer the lorebook Visual Editor. SillyTavern JSON is not executable JavaScript.</p></details>
+<h2>2. Add your lorebook</h2><label class="drop" id="drop" for="file"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg><br><strong>Choose or drop your lorebook</strong><br><small>JSON files · processed locally</small></label><input id="file" type="file" accept=".json,application/json" hidden><p id="filename" class="muted"></p><label for="source">Or paste your JSON</label><textarea id="source" rows="7" placeholder="Paste your lorebook here..."></textarea><p><label for="name">Output filename (optional)</label></p><input id="name" type="text" placeholder="My lorebook"><button class="primary" id="convert">Convert Lorebook</button>
+<section id="result" hidden><h2>3. Conversion result</h2><div id="status" class="panel" role="status" aria-live="polite"></div><div id="success" hidden><textarea id="output" rows="12" readonly aria-label="Converted output"></textarea><div class="actions"><button id="copy">Copy output</button><button id="save">Download output</button></div><p id="feedback" role="status"></p><div class="panel"><strong>Where to import</strong><ol id="instructions"></ol></div></div></section>
+<details><summary>Compatibility &amp; limitations</summary><p>Keep a backup of your original lorebook. Placement, groups, recursion, scan depth and timing settings may not transfer. Secondary keyword logic needs live platform verification. Unsupported scripted or restricted JAI entries are disabled when converted to SillyTavern. Advanced output scans only the latest message. Arbitrary JavaScript cannot be reverse-converted.</p></details>
+<details><summary>Version history</summary><p>V3.1: Purple mobile-friendly interface, platform-specific import guidance, clearer format labels and drag-and-drop.</p><p>V3: Bidirectional native JSON conversion and automatic detection.</p></details>
+<footer>Private · Offline · No uploads<br>Created by @callsignshinji ♡<br>Independent community tool · Not affiliated with either platform</footer>
+</main><script>
+
+function nativeBook(raw){
+ const root=JSON.parse(raw), data=root.entries??root;
+ if(!data||typeof data!=='object')throw Error('Expected entries object or array');
+ const rows=Object.values(data); if(!rows.length)throw Error('No entries found');
+ const entries=rows.map(e=>{
+ if(!e||typeof e.content!=='string')throw Error('Invalid content');
+ const key=e.key??e.keys??[], secondary=e.selective===false?[]:(e.keysecondary??[]);
+ if(!Array.isArray(key)||!Array.isArray(secondary)||[...key,...secondary].some(k=>typeof k!=='string'))throw Error('Invalid keywords');
+ const id='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.floor(Math.random()*16);return (c==='x'?r:(r&3)|8).toString(16)});
+ return {activationMode:'standard',activationScript:'',case_sensitive:!!e.caseSensitive,category:'other',comment:e.comment??e.name??'',constant:!!e.constant,content:e.content,enabled:e.disable!==true&&e.enabled!==false,extensions:{},groupWeight:e.groupWeight??100,id,inclusionGroupRaw:'',insertion_order:e.order??100,key,keyMatchPriority:false,keysecondary:secondary,keysecondaryRaw:secondary.join(', '),keysRaw:key.join(', '),matchWholeWords:e.matchWholeWords!==false,minMessages:0,name:e.comment??e.name??'',placement:'default',placementPosition:'after',prioritizeInclusion:false,priority:1,probability:e.useProbability===false?100:e.probability??100,selectiveLogic:e.selectiveLogic??0,tags:[]};
+ });
+ return {script:JSON.stringify(entries,null,2),count:entries.length,skipped:0,warnings:['Native schema based on supplied example. Placement, groups, recursion, scan depth and other advanced settings are not mapped; secondary logic and raw keyword delimiters require JAI verification. Unspecified case and whole-word settings use false and true respectively.']};
+}
+function convertBook(raw){
+ const root=JSON.parse(raw), data=root.entries??root;
+ if(!data||typeof data!=='object')throw Error('Expected an entries object or array.');
+ const rows=Object.values(data); if(!rows.length)throw Error('No entries found.');
+ const entries=[]; let skipped=0; const warnings=new Set();
+ for(const e of rows){
+ if(!e||typeof e.content!=='string')throw Error('Invalid entry: expected content text.');
+ if(e.disable===true||e.enabled===false){skipped++;continue;}
+ const keys=e.key??e.keys??[], secondary=e.keysecondary??e.secondary_keys??[];
+ if(!Array.isArray(keys)||!Array.isArray(secondary)||[...keys,...secondary].some(k=>typeof k!=='string'))throw Error('Expected keyword arrays.');
+ if(!e.constant&&!keys.some(k=>k.trim())){skipped++;continue;}
+ if([...keys,...secondary].some(k=>/^\/.+\/[a-z]*$/i.test(k)))warnings.add('Regex-style keys are treated as literal text.');
+ if(e.selective&&secondary.length&&![0,1,2,3].includes(e.selectiveLogic??0))throw Error('Unsupported secondary-key logic.');
+ entries.push({name:e.comment??e.name??'',keys:keys.filter(k=>k.trim()),secondary:secondary.filter(k=>k.trim()),content:e.content,constant:!!e.constant,selective:!!e.selective,logic:e.selectiveLogic??0,whole:e.matchWholeWords!==false,sensitive:!!e.caseSensitive,probability:e.useProbability===false?100:Math.max(0,Math.min(100,Number(e.probability??100))),order:Number(e.order??100)});
+ }
+ entries.sort((a,b)=>a.order-b.order);
+ const script='// Shinji generated lore script: latest message only\nvar shinjiEntries = '+JSON.stringify(entries,null,2)+';\n'+runtime;
+ return {script,count:entries.length,skipped,warnings:[...warnings,'Latest message only; placement, recursion, groups, scan depth and timing settings are not mapped.']};
+}
+const runtime=String.raw`(function () {
+ var message = String(context.chat.last_message || "");
+ function matches(key, entry) {
+   var hay = entry.sensitive ? message : message.toLowerCase();
+   var needle = entry.sensitive ? key : key.toLowerCase();
+   if (!entry.whole) return hay.indexOf(needle) !== -1;
+   var escaped = needle.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
+   return new RegExp("(^|[^A-Za-z0-9_])" + escaped + "($|[^A-Za-z0-9_])").test(hay);
+ }
+ var additions = [];
+ for (var i=0; i<shinjiEntries.length; i++) {
+   var e=shinjiEntries[i];
+   if (!e.constant && !e.keys.some(function(k){return matches(k,e);})) continue;
+   if (!e.constant && e.selective && e.secondary.length) {
+     var hits=e.secondary.filter(function(k){return matches(k,e);}).length;
+     if (!(e.logic===0 ? hits>0 : e.logic===1 ? hits<e.secondary.length : e.logic===2 ? hits===0 : hits===e.secondary.length)) continue;
+   }
+   if (e.probability<=0 || (e.probability<100 && Math.random()*100>=e.probability)) continue;
+   additions.push(e.content);
+ }
+ if (additions.length) context.character.scenario += "\n\n[Reference lore]\n" + additions.join("\n\n");
+})();`;
+function detect(raw){
+ const root=JSON.parse(raw), rows=Object.values(Array.isArray(root)?root:(root.entries??root));
+ if(!rows.length)throw Error('No entries found.');
+ const jai=rows.every(e=>e&&('activationMode' in e||'insertion_order' in e||'case_sensitive' in e));
+ const st=rows.every(e=>e&&('uid' in e||'order' in e||'disable' in e||'caseSensitive' in e));
+ if(jai&&!st)return 'jai'; if(st&&!jai)return 'st';
+ throw Error('Unknown or mixed lorebook format. Use a native platform export.');
+}
+function reverseBook(raw){
+ const rows=Object.values(Array.isArray(JSON.parse(raw))?JSON.parse(raw):(JSON.parse(raw).entries??JSON.parse(raw)));
+ const entries={}, warnings=new Set(['Placement, priority, groups and platform-specific activation settings are not mapped. Secondary logic equivalence requires platform verification.']);
+ let disabled=0;
+ rows.forEach((e,i)=>{
+ if(typeof e.content!=='string')throw Error('Invalid entry content at '+i);
+ const key=e.key??[], secondary=e.keysecondary??[];
+ if(!Array.isArray(key)||!Array.isArray(secondary)||[...key,...secondary].some(k=>typeof k!=='string'))throw Error('Invalid keywords at '+i);
+ const scripted=!!e.activationScript?.trim()||(e.activationMode!=null&&e.activationMode!=='standard');
+ const restricted=scripted||Number(e.minMessages??0)>0||!!e.inclusionGroupRaw;
+ if(restricted){disabled++;warnings.add('Entries with scripts, minimum message counts or inclusion groups were imported disabled; review before enabling.');}
+ entries[i]={uid:i,key,keysecondary:secondary,comment:e.name||e.comment||'',content:e.content,constant:!!e.constant,selective:secondary.length>0,order:e.insertion_order??100,position:0,disable:e.enabled===false||restricted,excludeRecursion:false,preventRecursion:false,probability:e.probability??100,useProbability:true,depth:4,group:'',scanDepth:null,caseSensitive:e.case_sensitive??null,matchWholeWords:e.matchWholeWords??null,displayIndex:i,vectorized:false,selectiveLogic:e.selectiveLogic??0,addMemo:false,ignoreBudget:false,groupWeight:e.groupWeight??100,sticky:null,cooldown:null,delay:null};
+ });
+ return {script:JSON.stringify({entries},null,2),count:rows.length,skipped:0,warnings:[...warnings,`${disabled} entries disabled due to unsupported activation conditions.`]};
+}
+function runConversion(raw,mode){
+ const source=detect(raw); const target=mode==='auto'?(source==='jai'?'st':'json'):mode;
+ if((target==='st')!==(source==='jai'))throw Error('Selected direction does not match the input format.');
+ const r=(target==='st'?reverseBook:target==='js'?convertBook:nativeBook)(raw);
+ return {...r,target,source};
+}
+
+const $=id=>document.getElementById(id);
+let lastTarget='json';
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+function clearResult(){ $('result').hidden=true;$('success').hidden=true;$('output').value='';$('feedback').textContent=''; }
+async function load(f){if(!f)return;clearResult();try{$('source').value=await f.text();$('name').value=f.name.replace(/\.json$/i,'');$('filename').textContent=f.name;}catch(e){$('result').hidden=false;$('status').className='panel error';$('status').textContent='Could not read file: '+e.message;}}
+$('file').onchange=()=>load($('file').files[0]);
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over');};
+$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');load(e.dataTransfer.files[0]);};
+$('source').oninput=clearResult;
+document.querySelectorAll('input[name=mode]').forEach(e=>e.onchange=clearResult);
+const guides={json:['Create a New Script on JanitorAI and select Lorebook.','Under Lorebook source, choose Import JSON and select the converted file.','Open Visual Editor, review entries, save and assign to your character.'],st:['Open World Info in SillyTavern.','Use the lorebook import control and select the converted JSON file.','Review entries and activation settings, then enable the lorebook for your chat or character.'],js:['Create a New Script on JanitorAI and select Advanced.','Paste the generated JavaScript into Script source and save.','Assign the script to your character and test keyword activation. This mode has no Visual Editor.']};
+$('convert').onclick=()=>{clearResult();$('result').hidden=false;try{const r=runConversion($('source').value,mode());lastTarget=r.target;$('output').value=r.script;$('status').className='panel';$('status').textContent=`Detected ${r.source==='jai'?'JanitorAI':'SillyTavern'} · Converted ${r.count} entries · Skipped ${r.skipped}\n\n${r.warnings.join('\n')}`;$('instructions').replaceChildren(...guides[r.target].map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));$('success').hidden=false;}catch(e){$('status').className='panel error';$('status').textContent=e.message;}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('output').value);$('feedback').textContent='Copied!';}catch(e){$('output').focus();$('output').select();$('feedback').textContent=document.execCommand('copy')?'Copied!':'Select and copy the output manually.';}};
+$('save').onclick=()=>{if(!$('output').value)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('output').value],{type:lastTarget==='js'?'text/javascript':'application/json'}));a.download=($('name').value.trim().replace(/[\\/:*?"<>|]/g,'_')||'lorebook')+(lastTarget==='st'?'_ST':'_JAI')+'.'+(lastTarget==='js'?'js':'json');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+</script></body></html>
